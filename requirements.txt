@@ -1,0 +1,14 @@
+transformers
+tokenizers
+torch
+accelerate
+streamlit
+datasets
+pandas
+pymongo
+fastapi
+uvicorn
+python-jose[cryptography]
+passlib[bcrypt]
+langdetect
+python-multipart
