@@ -31,3 +31,10 @@ models/llama_quran/
 # OS
 .DS_Store
 Thumbs.db
+
+# Database
+*.db
+
+# Dev tools
+.claude/
+pyrightconfig.json

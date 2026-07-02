@@ -9,10 +9,10 @@ class QuranDataset(Dataset):
         self.examples = []
         with open(txt_file, "r", encoding="utf-8") as f:
             text = f.read()
-        
+
         # Tokenize the entire text
         tokenized_text = tokenizer.encode(text)
-        
+
         # Create examples of block_size
         for i in range(0, len(tokenized_text) - block_size + 1, block_size):
             self.examples.append(tokenized_text[i : i + block_size])
@@ -62,7 +62,7 @@ def train_gpt2():
     # 3. Prepare Dataset
     print("Loading dataset...")
     dataset = QuranDataset(data_file, tokenizer, block_size=128)
-    
+
     data_collator = DataCollatorForLanguageModeling(
         tokenizer=tokenizer, mlm=False,
     )
@@ -91,7 +91,7 @@ def train_gpt2():
     # 6. Train
     print("Starting training...")
     trainer.train()
-    
+
     # 7. Save
     trainer.save_model(output_dir)
     tokenizer.save_pretrained(output_dir)

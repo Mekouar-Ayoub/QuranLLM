@@ -11,8 +11,8 @@ st.set_page_config(
 
 # Detect user language
 try:
-    user_lang = locale.getdefaultlocale()[0][:2]  # Get first 2 chars (e.g., 'en' from 'en_US')
-except:
+    user_lang = (locale.getlocale()[0] or 'en_US')[:2]
+except Exception:
     user_lang = 'en'
 
 # Store in session state
