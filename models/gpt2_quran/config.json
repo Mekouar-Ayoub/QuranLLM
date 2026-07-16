@@ -12,12 +12,12 @@
   "initializer_range": 0.02,
   "layer_norm_epsilon": 1e-05,
   "model_type": "gpt2",
-  "n_ctx": 512,
-  "n_embd": 256,
-  "n_head": 4,
+  "n_ctx": 1024,
+  "n_embd": 768,
+  "n_head": 12,
   "n_inner": null,
-  "n_layer": 4,
-  "n_positions": 512,
+  "n_layer": 12,
+  "n_positions": 1024,
   "pad_token_id": null,
   "reorder_and_upcast_attn": false,
   "resid_pdrop": 0.1,
@@ -28,8 +28,14 @@
   "summary_proj_to_labels": true,
   "summary_type": "cls_index",
   "summary_use_proj": true,
+  "task_specific_params": {
+    "text-generation": {
+      "do_sample": true,
+      "max_length": 50
+    }
+  },
   "tie_word_embeddings": true,
   "transformers_version": "5.12.1",
-  "use_cache": true,
-  "vocab_size": 661
+  "use_cache": false,
+  "vocab_size": 50260
 }

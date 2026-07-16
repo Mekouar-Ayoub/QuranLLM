@@ -2,20 +2,25 @@ import streamlit as st
 import sys
 import os
 import json
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database import db
-
-st.set_page_config(page_title="Q&A System", page_icon="❓", layout="wide")
-
-st.title("❓ Q&A System")
+from utils.islamic_qa import (
+    detect_language, detect_theme, search_quran, search_hadiths,
+    generate_answer, to_arabic_numerals, DEFAULT_THEME,
+    is_islamic_question, fallback_response,
+)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+st.set_page_config(page_title="Q&A System", page_icon="❓", layout="wide")
+st.title("❓ Q&A System")
 
 
 @st.cache_data
 def load_quran():
-    with open(os.path.join(BASE_DIR, "data", "quran.json"), "r", encoding="utf-8") as f:
+    with open(os.path.join(BASE_DIR, "data", "quran.json"), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -24,7 +29,7 @@ def load_quran_en():
     path = os.path.join(BASE_DIR, "data", "quran_en.json")
     if not os.path.exists(path):
         return [], {}
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
     lookup = {}
     for surah in data:
@@ -36,12 +41,11 @@ def load_quran_en():
 quran = load_quran()
 quran_en_data, translations_en = load_quran_en()
 
-# Simple authentication (session state)
-if 'user' not in st.session_state:
+# ── Authentication ────────────────────────────────────────────────────────────
+if "user" not in st.session_state:
     st.session_state.user = None
     st.session_state.is_admin = False
 
-# Login/Logout
 with st.sidebar:
     if st.session_state.user is None:
         st.subheader("Login")
@@ -52,12 +56,11 @@ with st.sidebar:
                 st.session_state.user = username
                 st.session_state.is_admin = True
                 st.success("Logged in as Admin!")
-                st.rerun()
             else:
                 st.session_state.user = username
                 st.session_state.is_admin = False
                 st.success(f"Logged in as {username}")
-                st.rerun()
+            st.rerun()
     else:
         st.write(f"👤 **{st.session_state.user}**")
         if st.session_state.is_admin:
@@ -67,7 +70,7 @@ with st.sidebar:
             st.session_state.is_admin = False
             st.rerun()
 
-# Admin panel
+# ── Admin panel ───────────────────────────────────────────────────────────────
 if st.session_state.is_admin:
     with st.expander("🔑 Admin Panel - Pending Answers"):
         pending = db.get_pending_answers()
@@ -76,223 +79,268 @@ if st.session_state.is_admin:
                 st.markdown(f"**Question ID**: {answer['question_id']}")
                 st.write(f"**Answer**: {answer['answer']}")
                 st.write(f"**By**: {answer['user_id']}")
-                col1, col2 = st.columns([1, 4])
+                col1, _ = st.columns([1, 4])
                 with col1:
                     if st.button(f"✅ Approve", key=f"approve_{answer['_id']}"):
-                        db.approve_answer(str(answer['_id']))
+                        db.approve_answer(str(answer["_id"]))
                         st.success("Approved!")
                         st.rerun()
                 st.markdown("---")
         else:
             st.info("No pending answers")
 
+# ── DB lookup (TF-IDF cosine similarity) ─────────────────────────────────────
+_DB_Q_CACHE: dict = {"questions": [], "embeddings": None}
+_DB_THRESHOLD = 0.55   # semantic similarity — much stricter than the old TF-IDF 0.10
 
-def search_quran_by_question(question: str):
+
+def find_db_answer(question: str):
     """
-    Search Quran for verses relevant to the question.
-    Searches: surah name, Arabic text keywords, English translation keywords.
-    Returns list of matching verses with Arabic text + English translation.
+    Return (db_match, db_answers, db_score) using SBERT semantic similarity.
+    Only answered questions are searched. Threshold 0.55 prevents mismatches.
     """
-    q_lower = question.lower().replace("-", " ").replace("'", "").replace("'", "")
-    keywords = [w for w in q_lower.split() if len(w) > 3]
-    results = []
-    seen = set()
+    try:
+        import numpy as np
+        from sklearn.metrics.pairwise import cosine_similarity
+        from utils.islamic_qa import _load_sbert
 
-    # 1. Surah name match
-    for surah in quran:
-        name_tr = surah.get("transliteration", "").lower().replace("-", " ").replace("'", "")
-        name_ar = surah.get("name", "")
-        surah_mentioned = (
-            name_tr in q_lower
-            or q_lower in name_tr
-            or name_ar in question
-            or any(
-                name_word in q_lower or q_lower.find(name_word[:5]) != -1
-                for name_word in name_tr.split()
-                if len(name_word) > 4
-            )
-        )
-        if surah_mentioned:
-            for verse in surah.get("verses", [])[:7]:
-                key = (surah.get("id"), verse.get("id"))
-                if key not in seen:
-                    seen.add(key)
-                    results.append({
-                        "surah_id": surah.get("id"),
-                        "surah_name": surah.get("name"),
-                        "surah_tr": surah.get("transliteration"),
-                        "verse_id": verse.get("id"),
-                        "text": verse.get("text", ""),
-                        "translation": translations_en.get(key, ""),
-                    })
-            if results:
-                return results
+        answered = [q for q in db.get_all_questions(skip=0, limit=5000)
+                    if db.get_answers_for_question(q["id"], approved_only=False)]
+        if not answered:
+            return None, [], 0.0
 
-    # 2. English translation keyword search
-    for surah in quran_en_data:
-        sid = surah.get("id")
-        surah_ar = next((s for s in quran if s.get("id") == sid), {})
-        for verse in surah.get("verses", []):
-            vid = verse.get("id")
-            tr = verse.get("translation", "").lower()
-            if any(kw in tr for kw in keywords):
-                key = (sid, vid)
-                if key not in seen:
-                    seen.add(key)
-                    ar_verse = next(
-                        (v for v in surah_ar.get("verses", []) if v.get("id") == vid),
-                        {}
-                    )
-                    results.append({
-                        "surah_id": sid,
-                        "surah_name": surah_ar.get("name", ""),
-                        "surah_tr": surah_ar.get("transliteration", ""),
-                        "verse_id": vid,
-                        "text": ar_verse.get("text", ""),
-                        "translation": verse.get("translation", ""),
-                    })
-                    if len(results) >= 5:
-                        return results
+        texts = [q["question"] for q in answered]
 
-    # 3. Arabic keyword search
-    for surah in quran:
-        for verse in surah.get("verses", []):
-            text = verse.get("text", "")
-            key = (surah.get("id"), verse.get("id"))
-            if key not in seen and any(kw in text for kw in question.split() if len(kw) > 2):
-                seen.add(key)
-                results.append({
-                    "surah_id": surah.get("id"),
-                    "surah_name": surah.get("name"),
-                    "surah_tr": surah.get("transliteration"),
-                    "verse_id": verse.get("id"),
-                    "text": text,
-                    "translation": translations_en.get(key, ""),
-                })
-                if len(results) >= 5:
-                    return results
+        # Re-encode only if corpus changed
+        if _DB_Q_CACHE["embeddings"] is None or len(_DB_Q_CACHE["questions"]) != len(texts):
+            model = _load_sbert()
+            _DB_Q_CACHE["embeddings"] = model.encode(texts, convert_to_numpy=True)
+            _DB_Q_CACHE["questions"] = texts
 
-    return results
+        model = _load_sbert()
+        q_emb = model.encode([question], convert_to_numpy=True)
+        sims = cosine_similarity(q_emb, _DB_Q_CACHE["embeddings"])[0]
+        best_idx = int(sims.argmax())
+        score = float(sims[best_idx])
 
+        if score >= _DB_THRESHOLD:
+            match = answered[best_idx]
+            answers = db.get_answers_for_question(match["id"], approved_only=False)
+            return match, answers, score
+    except Exception:
+        pass
+    return None, [], 0.0
 
-# ── AI Q&A search ─────────────────────────────────────────────────────────────
-st.header("🔍 Ask a Question about the Quran")
-st.write("Ask a question and the system will search the Quran for relevant verses and provide an answer.")
+# ── Page header ───────────────────────────────────────────────────────────────
+st.markdown(
+    "<div style='text-align:center; padding:20px 0 10px;'>"
+    "<h2 style='color:#1a237e;'>🕌 Assistant Islamique</h2>"
+    "<p style='color:#555; font-size:16px;'>"
+    "Posez une question sur l'islam — le modèle répond en s'appuyant sur le Coran et la base de connaissances islamique."
+    "</p></div>",
+    unsafe_allow_html=True,
+)
 
-user_question = st.text_input("Your question", placeholder="What does the Quran say about patience?")
+user_question = st.text_input(
+    "Votre question",
+    placeholder="Ex : Que dit le Coran sur la patience ? Que faire si on oublie une rakaa ?",
+    label_visibility="collapsed",
+)
 
-if user_question:
-    with st.spinner("Searching the Quran..."):
-        verse_results = search_quran_by_question(user_question)
+if not user_question:
+    st.stop()
 
-        db_match = None
-        db_answers = []
-        try:
-            from sklearn.feature_extraction.text import TfidfVectorizer
-            from sklearn.metrics.pairwise import cosine_similarity
-            import numpy as np
+# ── Islamic question guard ────────────────────────────────────────────────────
+if not is_islamic_question(user_question):
+    lang = detect_language(user_question)
+    msg = {
+        "fr": "❌ Cet assistant répond uniquement aux questions islamiques (Coran, prière, fiqh, foi, etc.). Veuillez poser une question en rapport avec l'islam.",
+        "ar": "❌ هذا المساعد يجيب فقط على الأسئلة الإسلامية. يرجى طرح سؤال متعلق بالإسلام.",
+    }.get(lang, "❌ This assistant only answers Islamic questions (Quran, prayer, fiqh, faith, etc.). Please ask a question related to Islam.")
+    st.warning(msg)
+    st.stop()
 
-            all_questions = db.get_all_questions(skip=0, limit=5000)
-            if all_questions:
-                texts = [q["question"] for q in all_questions]
-                vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
-                mat = vec.fit_transform(texts + [user_question])
-                scores = cosine_similarity(mat[-1], mat[:-1])[0]
-                best_idx = int(np.argmax(scores))
-                if scores[best_idx] > 0.1:
-                    db_match = all_questions[best_idx]
-                    db_answers = db.get_answers_for_question(db_match["id"], approved_only=False)
-        except Exception:
-            pass
+# ── Search ────────────────────────────────────────────────────────────────────
+_verse_score_out: list = []
+with st.spinner("Recherche dans le Coran, les hadiths et la base de connaissances..."):
+    verse_results = search_quran(user_question, quran, quran_en_data, translations_en,
+                                 _score_out=_verse_score_out)
+    db_match, db_answers, db_score = find_db_answer(user_question)
+    hadith_result = search_hadiths(user_question)
 
-    # Show community answers from DB
-    if db_match and db_answers:
-        st.markdown("### 🤖 Answer from Knowledge Base")
-        st.markdown(f"*Related question: {db_match['question']}*")
-        for ans in db_answers:
-            if ans.get("is_admin"):
-                st.success(f"✅ **Official Answer:** {ans['answer']}")
-            else:
-                st.info(f"👤 **{ans.get('user_id', 'Anonymous')}:** {ans['answer']}")
+_verse_score = _verse_score_out[0] if _verse_score_out else None
+_hadith_score = hadith_result.get("semantic_score") if hadith_result else None
 
-    # Show Quran answer based on verses
-    if verse_results:
-        st.markdown("### 📖 Answer from the Quran")
-        st.write(f"The Quran addresses this topic in the following verse(s):")
-        for r in verse_results[:5]:
-            st.markdown(
-                f"**Surah {r['surah_id']} — {r['surah_name']} ({r['surah_tr']}), Verse {r['verse_id']}**"
-            )
-            # Arabic verse
-            st.markdown(
-                f"<div dir='rtl' style='font-size:22px; background:#f9f5e7; padding:16px; "
-                f"border-radius:8px; line-height:2;'>{r['text']}</div>",
-                unsafe_allow_html=True,
-            )
-            # English translation = the explanation/answer
-            if r['translation']:
-                st.markdown(
-                    f"<div style='font-size:16px; color:#333; padding:12px 16px; "
-                    f"background:#e8f4e8; border-left:4px solid #4caf50; "
-                    f"border-radius:0 8px 8px 0; margin-bottom:6px;'>"
-                    f"<strong>Meaning:</strong> {r['translation']}</div>",
-                    unsafe_allow_html=True,
-                )
-            st.markdown("")
+verse_context = verse_results[0].get("translation", "") if verse_results else ""
+db_context = " ".join(a["answer"] for a in db_answers[:2] if a.get("answer")) if db_answers else ""
+lang = detect_language(user_question)
 
-    if not verse_results and not db_answers:
-        st.warning("No relevant verses found. Try rephrasing your question.")
+# ── Retrieval scores (admin debug only) ──────────────────────────────────────
+if st.session_state.is_admin:
+    with st.expander("🔍 Scores de récupération (debug)", expanded=False):
+        col1, col2, col3 = st.columns(3)
+        _THRESHOLD_VERSE = 0.52
+        _THRESHOLD_HADITH = 0.55
+        _THRESHOLD_DB = 0.55
+        with col1:
+            st.metric("Verset Coran", f"{_verse_score:.3f}" if _verse_score is not None else "—",
+                      delta=f"seuil {_THRESHOLD_VERSE}",
+                      delta_color="normal" if (_verse_score or 0) >= _THRESHOLD_VERSE else "inverse")
+        with col2:
+            st.metric("Hadith", f"{_hadith_score:.3f}" if _hadith_score is not None else "—",
+                      delta=f"seuil {_THRESHOLD_HADITH}",
+                      delta_color="normal" if (_hadith_score or 0) >= _THRESHOLD_HADITH else "inverse")
+        with col3:
+            st.metric("Base de connaissances", f"{db_score:.3f}" if db_score else "—",
+                      delta=f"seuil {_THRESHOLD_DB}",
+                      delta_color="normal" if db_score >= _THRESHOLD_DB else "inverse")
 
 st.markdown("---")
+st.markdown("### 💬 Réponse islamique")
 
-# Browse questions
-st.header("Browse Questions")
+# ── LLM answer — skipped when DB has a confident match (avoids hallucination) ──
+_DB_CONFIDENT = db_context and db_score >= _DB_THRESHOLD
+ai_answer = None
+answer_source = None
+if not _DB_CONFIDENT:
+    with st.spinner("⏳ Génération de la réponse..."):
+        result = generate_answer(user_question, verse_context, db_context)
+        if result:
+            answer_source, ai_answer = result
 
-questions_per_page = 10
-if 'page' not in st.session_state:
-    st.session_state.page = 0
+BADGE_MAP = {
+    "gpt2-quran": "🤖 GPT-2 Quran (local)",
+    "llama-quran": "🤖 LLaMA Quran (local)",
+}
 
-questions = db.get_all_questions(skip=st.session_state.page * questions_per_page, limit=questions_per_page)
+# ── Primary answer block ──────────────────────────────────────────────────────
+db_shown_as_primary = False
 
-for q in questions:
-    with st.expander(f"❓ {q['question'][:100]}..."):
-        st.markdown(f"**Category**: {q.get('category', 'N/A')}")
-        st.markdown(f"**Source**: {q.get('source', 'N/A')}")
+if ai_answer:
+    st.markdown(
+        f"<div style='background:#1a237e;color:white;padding:20px 24px;"
+        f"border-radius:10px;font-size:17px;line-height:1.8;margin-bottom:4px;'>"
+        f"{ai_answer}</div>",
+        unsafe_allow_html=True,
+    )
+    st.caption(BADGE_MAP.get(answer_source, f"🤖 {answer_source}"))
 
-        answers = db.get_answers_for_question(q['id'])
+elif db_context:
+    db_shown_as_primary = True
+    label = {"fr": "Réponse islamique :", "ar": "الإجابة الإسلامية :"}.get(lang, "Islamic answer:")
+    st.markdown(
+        f"<div style='background:#1a237e;color:white;padding:20px 24px;"
+        f"border-radius:10px;font-size:17px;line-height:1.9;margin-bottom:4px;'>"
+        f"<strong>{label}</strong><br><br>{db_context}</div>",
+        unsafe_allow_html=True,
+    )
+    st.caption("📚 Source : base de connaissances islamique")
 
-        st.markdown("### Answers")
-        if answers:
-            for ans in answers:
-                if ans.get('is_admin'):
-                    st.success(f"✅ **Official Answer**: {ans['answer']}")
-                else:
-                    st.info(f"👤 {ans.get('user_id', 'Anonymous')}: {ans['answer']}")
-        else:
-            st.write("No answers yet")
+elif verse_context:
+    _theme_name, _theme = detect_theme(user_question, verse_context)
+    if lang == "fr":
+        label, explain_label = "Le Coran dit (traduction) :", "Explication :"
+        explanation = _theme.get("action_fr", _theme.get("action_en", ""))
+    elif lang == "ar":
+        label, explain_label = "قال الله تعالى (ترجمة) :", "الشرح :"
+        explanation = _theme.get("action_ar", "")
+    else:
+        label, explain_label = "The Quran says:", "Explanation:"
+        explanation = _theme.get("action_en", "")
+    body = f"<strong>{label}</strong><br><em>{verse_context}</em>"
+    if explanation:
+        body += f"<br><br><strong>{explain_label}</strong><br>{explanation}"
+    st.markdown(
+        f"<div style='background:#1b5e20;color:white;padding:20px 24px;"
+        f"border-radius:10px;font-size:17px;line-height:1.8;margin-bottom:14px;'>"
+        f"{body}</div>",
+        unsafe_allow_html=True,
+    )
 
-        if st.session_state.user:
-            st.markdown("### Submit Your Answer")
-            answer_text = st.text_area("Your answer", key=f"answer_{q['id']}")
-            if st.button("Submit Answer", key=f"submit_{q['id']}"):
-                if answer_text:
-                    db.add_answer(
-                        question_id=q['id'],
-                        answer_text=answer_text,
-                        user_id=st.session_state.user,
-                        is_admin=st.session_state.is_admin
-                    )
-                    st.success("Answer submitted!")
-                    st.rerun()
-        else:
-            st.warning("Please login to submit answers")
+else:
+    # Always produce an answer — never show "no source found"
+    _theme_name, _theme = detect_theme(user_question, "")
+    if _theme_name != "general":
+        answer_text = _theme.get(f"action_{lang}", _theme.get("action_en", ""))
+    else:
+        answer_text = fallback_response(user_question, lang)
 
-col1, col2, col3 = st.columns([1, 2, 1])
-with col1:
-    if st.button("⬅️ Previous") and st.session_state.page > 0:
-        st.session_state.page -= 1
-        st.rerun()
-with col3:
-    if st.button("Next ➡️"):
-        st.session_state.page += 1
-        st.rerun()
+    label_map = {
+        "fr": "Réponse islamique :",
+        "ar": "الإجابة الإسلامية :",
+    }
+    label = label_map.get(lang, "Islamic answer:")
+    st.markdown(
+        f"<div style='background:#1a237e;color:white;padding:20px 24px;"
+        f"border-radius:10px;font-size:17px;line-height:1.8;margin-bottom:14px;'>"
+        f"<strong>{label}</strong><br><br>{answer_text}</div>",
+        unsafe_allow_html=True,
+    )
+    st.caption("ℹ️ Pour une fatwa précise, consultez un savant islamique qualifié.")
+
+# ── Quranic verse ─────────────────────────────────────────────────────────────
+st.markdown(
+    '<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital@0;1&display=swap" rel="stylesheet">',
+    unsafe_allow_html=True,
+)
+
+if verse_results:
+    best = verse_results[0]
+    is_related = best.get("is_related", False)
+    ref = f"Sourate {best['surah_id']} ({best['surah_name']}), Verset {best['verse_id']}"
+    icon = "🔗 Verset lié —" if is_related else "📖"
+    st.markdown(f"**{icon} {ref}**")
+    verse_num_ar = to_arabic_numerals(best["verse_id"])
+    st.markdown(
+        f"<div dir='rtl' style='font-family:\"Amiri Quran\",\"Amiri\",serif;"
+        f"font-size:22px;background:#f9f5e7;padding:18px 20px;"
+        f"border-radius:8px;line-height:2.6;text-align:right;'>"
+        f"{best['text']} ۝{verse_num_ar}</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f"<div style='font-size:15px;color:#333;padding:10px 14px;"
+        f"background:#e8f4e8;border-left:4px solid #4caf50;"
+        f"border-radius:0 8px 8px 0;margin-top:8px;'>"
+        f"<strong>Traduction (Sahih International) :</strong> {best.get('translation','')}</div>",
+        unsafe_allow_html=True,
+    )
+
+# ── DB source line (only when not already shown as primary) ───────────────────
+if db_match and db_answers and not db_shown_as_primary:
+    q_text = db_match["question"].replace("\r", "").replace("\n", " ").strip()
+    st.markdown(
+        f"<div style='font-size:13px;color:#888;margin-top:10px;'>"
+        f"📚 Source : <em>{q_text}</em></div>",
+        unsafe_allow_html=True,
+    )
+
+# ── Hadith block ───────────────────────────────────────────────────────────────
+if hadith_result:
+    collection = hadith_result.get("collection_name", "")
+    hadith_num = hadith_result.get("id", "")
+    hadith_text = hadith_result.get("text", "")
+    grade = hadith_result.get("grade", "")
+    score = hadith_result.get("semantic_score", "")
+
+    st.markdown("---")
+    header = f"📜 Hadith — {collection} #{hadith_num}"
+    if grade:
+        header += f" *(grade : {grade})*"
+    st.markdown(f"**{header}**")
+    st.markdown(
+        f"<div style='background:#fff8e1;border-left:4px solid #f59f00;"
+        f"padding:14px 18px;border-radius:0 8px 8px 0;font-size:15px;"
+        f"line-height:1.8;color:#333;margin-bottom:8px;'>"
+        f"{hadith_text}</div>",
+        unsafe_allow_html=True,
+    )
+    if hadith_result.get("arabic"):
+        st.markdown(
+            f"<div dir='rtl' style='font-family:\"Amiri\",serif;font-size:18px;"
+            f"background:#fef9ec;padding:12px 16px;border-radius:8px;"
+            f"line-height:2.4;text-align:right;color:#555;margin-top:6px;'>"
+            f"{hadith_result['arabic']}</div>",
+            unsafe_allow_html=True,
+        )
+    st.caption(f"📖 Source : {collection} | Similarité sémantique : {score}")

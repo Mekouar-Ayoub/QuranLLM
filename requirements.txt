@@ -4,7 +4,13 @@ torch
 accelerate
 streamlit
 datasets
+tqdm
 pandas
 langdetect
 passlib[bcrypt]
 python-jose[cryptography]
+sentencepiece
+scikit-learn
+numpy
+requests
+sentence-transformers
