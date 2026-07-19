@@ -31,7 +31,9 @@ translations = {
         'tadabur': 'Tadabur (Definitions)',
         'tartil': 'Tartil (Search)',
         'tajwid': 'Tajwid (Numerical)',
-        'translations': 'Translations'
+        'translations': 'Translations',
+        'recitation': 'Audio Recitation',
+        'audio_tajwid': 'Audio & Tajwid'
     },
     'ar': {
         'title': 'منصة دراسة القرآن',
@@ -43,7 +45,9 @@ translations = {
         'tadabur': 'التدبر (التعريفات)',
         'tartil': 'الترتيل (البحث)',
         'tajwid': 'التجويد (التحليل العددي)',
-        'translations': 'الترجمات'
+        'translations': 'الترجمات',
+        'recitation': 'التلاوة الصوتية',
+        'audio_tajwid': 'الصوت والتجويد'
     },
     'fr': {
         'title': 'Plateforme d\'étude du Coran',
@@ -55,7 +59,9 @@ translations = {
         'tadabur': 'Tadabur (Définitions)',
         'tartil': 'Tartil (Recherche)',
         'tajwid': 'Tajwid (Numérique)',
-        'translations': 'Traductions'
+        'translations': 'Traductions',
+        'recitation': 'Récitation Audio',
+        'audio_tajwid': 'Audio & Tajwid'
     }
 }
 
@@ -71,28 +77,35 @@ st.markdown("---")
 
 st.header(t['features'])
 
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 
 with col1:
     st.subheader("🤖 " + t['llm'])
     st.write("Generate Quranic text using trained GPT-2 and Llama models")
     
-    st.subheader("❓ " + t['qa'])
-    st.write("Browse questions and contribute answers with community moderation")
+    st.subheader("🎧 " + t['recitation'])
+    st.write("Listen to Quran recitation verse-by-verse")
 
 with col2:
-    st.subheader("📖 " + t['tadabur'])
-    st.write("Word-by-word definitions in multiple languages")
-    
-    st.subheader("🔍 " + t['tartil'])
-    st.write("Search and find all occurrences of words and phrases")
-
-with col3:
-    st.subheader("🔢 " + t['tajwid'])
-    st.write("Numerical analysis of Arabic letters (Abjad)")
+    st.subheader("❓ " + t['qa'])
+    st.write("Browse questions and contribute answers with community moderation")
     
     st.subheader("🌍 " + t['translations'])
     st.write("Browse and contribute translations")
+
+with col3:
+    st.subheader("📖 " + t['tadabur'])
+    st.write("Word-by-word definitions in multiple languages")
+    
+    st.subheader("🎙️ " + t['audio_tajwid'])
+    st.write("Analyse your recitation vs. a professional Qari")
+
+with col4:
+    st.subheader("🔍 " + t['tartil'])
+    st.write("Search and find all occurrences of words and phrases")
+    
+    st.subheader("🔢 " + t['tajwid'])
+    st.write("Numerical analysis of Arabic letters (Abjad)")
 
 st.markdown("---")
 st.info("👈 Use the sidebar to navigate between features")

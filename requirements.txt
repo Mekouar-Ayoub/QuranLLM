@@ -14,3 +14,6 @@ scikit-learn
 numpy
 requests
 sentence-transformers
+audio-recorder-streamlit
+librosa
+torchaudio
