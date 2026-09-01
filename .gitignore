@@ -3,8 +3,10 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+*$py.class
 .Python
 env/
+ENV/
 venv/
 .venv/
 *.egg-info/
@@ -27,6 +29,7 @@ models/llama_quran/
 .vscode/
 .idea/
 *.swp
+*.swo
 
 # OS
 .DS_Store
@@ -34,6 +37,17 @@ Thumbs.db
 
 # Database
 *.db
+
+# Vector stores & Quran DB are tracked via Git LFS — do not ignore them
+# (negations must follow the broad *.bin / *.db rules above)
+!quran-database/quran.db
+!quran-database/chroma_db/**/*.bin
+!quran-database/chroma_db_arabic/**/*.bin
+
+# Runtime user history and logs (generated at runtime, never committed)
+quran-database/candidate_queue.json
+quran-database/query_log.jsonl
+quran-database/user_data.db
 
 # Dev tools
 .claude/
