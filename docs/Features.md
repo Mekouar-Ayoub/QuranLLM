@@ -1,6 +1,7 @@
-Connect to arabic dictionnaries & websites (tadabor + translation)
-draft QA (qa system)
-Connect to personnal assistant for numeric conversion (tajwid)
+Connect to arabic dictionnaries & websites (tadabor + translation)   ✅
+draft QA (qa system)                                                 ✅
+Connect to personnal assistant for numeric conversion (tajwid)       ✅
+Question Answering with instruction tuning                           ✅
 intent recognition
 
 
