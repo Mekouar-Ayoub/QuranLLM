@@ -33,7 +33,8 @@ translations = {
         'tajwid': 'Tajwid (Numerical)',
         'translations': 'Translations',
         'recitation': 'Audio Recitation',
-        'audio_tajwid': 'Audio & Tajwid'
+        'audio_tajwid': 'Audio & Tajwid',
+        'reflection': 'Quranic Reflection'
     },
     'ar': {
         'title': 'منصة دراسة القرآن',
@@ -47,7 +48,8 @@ translations = {
         'tajwid': 'التجويد (التحليل العددي)',
         'translations': 'الترجمات',
         'recitation': 'التلاوة الصوتية',
-        'audio_tajwid': 'الصوت والتجويد'
+        'audio_tajwid': 'الصوت والتجويد',
+        'reflection': 'التدبر القرآني'
     },
     'fr': {
         'title': 'Plateforme d\'étude du Coran',
@@ -61,7 +63,8 @@ translations = {
         'tajwid': 'Tajwid (Numérique)',
         'translations': 'Traductions',
         'recitation': 'Récitation Audio',
-        'audio_tajwid': 'Audio & Tajwid'
+        'audio_tajwid': 'Audio & Tajwid',
+        'reflection': 'Réflexion Coranique'
     }
 }
 
@@ -106,6 +109,9 @@ with col4:
     
     st.subheader("🔢 " + t['tajwid'])
     st.write("Numerical analysis of Arabic letters (Abjad)")
+
+    st.subheader("🕋 " + t['reflection'])
+    st.write("Describe a life situation and retrieve the closest Quranic reflections (RAG)")
 
 st.markdown("---")
 st.info("👈 Use the sidebar to navigate between features")

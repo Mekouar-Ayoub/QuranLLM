@@ -1,8 +1,14 @@
 """
-Backend engine for QuranLLM.
+Reflection engine for QuranLLM.
 Handles vector search (ChromaDB), verse text lookup (SQLite quran.db),
 LLM reflection generation (Ollama Llama 3.2 3B), anti-hallucination guardrails,
 candidate queue management, and user data persistence (SQLite user_data.db).
+
+Ported from the standalone FastAPI service (quran-database/backend_engine.py):
+the pipeline is unchanged, but data paths are now project-root relative, the
+Chroma client and embedding models are cached across reruns, and the candidate
+queue lives in per-session state instead of a shared JSON file.
+Imported by pages/8_reflection.py, which keeps only the Streamlit UI.
 """
 
 import os
@@ -12,15 +18,16 @@ import time
 import sqlite3
 import datetime
 import requests
+import streamlit as st
 import chromadb
 from chromadb.utils import embedding_functions
 from langdetect import detect as detect_lang, LangDetectException
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "quran.db")
-USER_DB_PATH = os.path.join(BASE_DIR, "user_data.db")
-LOG_FILE = os.path.join(BASE_DIR, "query_log.jsonl")
-CANDIDATE_QUEUE_FILE = os.path.join(BASE_DIR, "candidate_queue.json")
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(PROJECT_ROOT, "quran-database")
+DB_PATH = os.path.join(DATA_DIR, "quran.db")
+USER_DB_PATH = os.path.join(DATA_DIR, "user_data.db")
+LOG_FILE = os.path.join(DATA_DIR, "query_log.jsonl")
 
 EN_EDITION_ID = 20  # en.sahih
 FR_EDITION_ID = 27  # fr.hamidullah
@@ -67,13 +74,13 @@ ARABIC_AFFIRMATION_PATTERNS = [
 
 ENGINES = {
     "multilingual": {
-        "chroma_dir": os.path.join(BASE_DIR, "chroma_db"),
+        "chroma_dir": os.path.join(DATA_DIR, "chroma_db"),
         "collection_name": "quran_reflections",
         "embed_model": "paraphrase-multilingual-MiniLM-L12-v2",
         "translate_query": False,
     },
     "arabic": {
-        "chroma_dir": os.path.join(BASE_DIR, "chroma_db_arabic"),
+        "chroma_dir": os.path.join(DATA_DIR, "chroma_db_arabic"),
         "collection_name": "quran_reflections_arabic",
         "embed_model": "Omartificial-Intelligence-Space/Arabic-labse-Matryoshka",
         "translate_query": True,
@@ -206,18 +213,30 @@ def get_verses(refs: list[str]) -> list[dict]:
     return results
 
 
-# ---------- CACHED EMBEDDING FUNCTIONS ----------
-_EMBED_FNS = {}
-
+# ---------- CACHED EMBEDDING FUNCTIONS & VECTOR STORE ----------
+@st.cache_resource(show_spinner="Chargement du modele d'embedding...")
 def get_embedding_function(model_name: str):
-    if model_name not in _EMBED_FNS:
-        _EMBED_FNS[model_name] = embedding_functions.SentenceTransformerEmbeddingFunction(model_name=model_name)
-    return _EMBED_FNS[model_name]
+    return embedding_functions.SentenceTransformerEmbeddingFunction(model_name=model_name)
+
+
+@st.cache_resource(show_spinner="Ouverture de la base vectorielle...")
+def get_collection(chroma_dir: str, collection_name: str, embed_model: str):
+    """Open a Chroma collection once and reuse it.
+
+    The FastAPI version rebuilt the PersistentClient on every request, which is
+    far too costly when Streamlit reruns the script on each interaction.
+    """
+    client = chromadb.PersistentClient(path=chroma_dir)
+    return client.get_collection(
+        name=collection_name,
+        embedding_function=get_embedding_function(embed_model),
+    )
+
 
 def retrieve_chunks(query_text: str, engine_cfg: dict, top_k: int = TOP_K) -> list[dict]:
-    embed_fn = get_embedding_function(engine_cfg["embed_model"])
-    client = chromadb.PersistentClient(path=engine_cfg["chroma_dir"])
-    collection = client.get_collection(name=engine_cfg["collection_name"], embedding_function=embed_fn)
+    collection = get_collection(
+        engine_cfg["chroma_dir"], engine_cfg["collection_name"], engine_cfg["embed_model"]
+    )
 
     results = collection.query(query_texts=[query_text], n_results=top_k)
 
@@ -399,17 +418,39 @@ def get_top_group(chunks: list[dict]) -> tuple[list[dict], list[dict]]:
     return top_group, remaining
 
 
+# ---------- CANDIDATE QUEUE (per Streamlit session) ----------
+_QUEUE_KEY = "reflection_candidate_queue"
+_FALLBACK_QUEUE: dict = {}
+
+
+def _queue_store():
+    """Return the store backing the candidate queue.
+
+    Inside a Streamlit run this is st.session_state, so concurrent users never
+    share a queue -- the FastAPI version kept it in one process-wide JSON file.
+    Outside a run context (scripts, tests) it falls back to a module-level dict.
+    """
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        if get_script_run_ctx() is not None:
+            return st.session_state
+    except Exception:
+        pass
+    return _FALLBACK_QUEUE
+
+
 def save_candidate_queue(state: dict):
-    with open(CANDIDATE_QUEUE_FILE, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    _queue_store()[_QUEUE_KEY] = state
 
 
 def load_candidate_queue() -> dict | None:
-    try:
-        with open(CANDIDATE_QUEUE_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return None
+    return _queue_store().get(_QUEUE_KEY)
+
+
+def clear_candidate_queue():
+    store = _queue_store()
+    if _QUEUE_KEY in store:
+        del store[_QUEUE_KEY]
 
 
 # ---------- MAIN PIPELINE RUN FUNCTION FOR API ----------
@@ -625,8 +666,7 @@ def explore_next_candidate_verse(explore_type: str = "new_verse") -> dict:
 
     trans_label, translation = get_verse_translation_for_lang(v, detected_lang)
 
-    with open(CANDIDATE_QUEUE_FILE, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    save_candidate_queue(state)
 
     result_item = {
         "verse_ref": ref,
