@@ -1,0 +1,176 @@
+{
+  "ا": {
+    "abjad": 1,
+    "name": "Alif",
+    "meaning_fr": "Origine, unité, le trait premier, l'unicité, ce qui est droit et non-divisé",
+    "meaning_en": "Origin, oneness, the upright singular, the first undivided stroke"
+  },
+  "ب": {
+    "abjad": 2,
+    "name": "Ba",
+    "meaning_fr": "Le contenant, la maison, le réceptacle, la manifestation, la première lettre de la Bismillah",
+    "meaning_en": "The container, the house, the vessel that holds, manifestation, the first letter of Bismillah"
+  },
+  "ج": {
+    "abjad": 3,
+    "name": "Jeem",
+    "meaning_fr": "Rassemblement, beauté collective, l'assemblée, ce qui rayonne en se rassemblant",
+    "meaning_en": "Gathering, the collective, beauty assembled, that which gathers and radiates"
+  },
+  "د": {
+    "abjad": 4,
+    "name": "Dal",
+    "meaning_fr": "La porte, le seuil, le guide vers l'au-delà, l'indication qui ramène au sens",
+    "meaning_en": "The door, the threshold, the guide to what lies beyond, indication that returns to meaning"
+  },
+  "ه": {
+    "abjad": 5,
+    "name": "Ha",
+    "meaning_fr": "Le souffle divin, la présence, la lettre qui apparaît dans le Nom d'Allah",
+    "meaning_en": "The divine breath, presence, the letter that appears in the Name of Allah"
+  },
+  "و": {
+    "abjad": 6,
+    "name": "Waw",
+    "meaning_fr": "Connexion, la conjonction, ce qui joint, l'union, le lien entre les choses",
+    "meaning_en": "Connection, the conjunction, that which joins, togetherness, the bond"
+  },
+  "ز": {
+    "abjad": 7,
+    "name": "Zayn",
+    "meaning_fr": "Beauté, parure, l'ornement qui est aussi substance, la grâce substantielle",
+    "meaning_en": "Beauty, adornment, that which graces, decoration that is also substance"
+  },
+  "ح": {
+    "abjad": 8,
+    "name": "Ha",
+    "meaning_fr": "Vie, souffle, l'exhalaison divine, la présence vivante, le souffle de vie",
+    "meaning_en": "Life, breath, the divine exhalation, living presence, the breath of life"
+  },
+  "ط": {
+    "abjad": 9,
+    "name": "Ta",
+    "meaning_fr": "La roue, le retour cyclique, l'achèvement des cycles, la forme circulaire",
+    "meaning_en": "The wheel, circular return, the completion of cycles, the form of a circle"
+  },
+  "ي": {
+    "abjad": 10,
+    "name": "Ya",
+    "meaning_fr": "La main tendue, le soi en mouvement, l'adresse intime, l'élan vers quelque chose",
+    "meaning_en": "The hand reaching, the self in motion toward something, the intimate address"
+  },
+  "ك": {
+    "abjad": 20,
+    "name": "Kaf",
+    "meaning_fr": "Ressemblance, le miroir, celui qui reflète, la correspondance, la similitude",
+    "meaning_en": "Likeness, the mirror, the one who reflects, correspondence, similitude"
+  },
+  "ل": {
+    "abjad": 30,
+    "name": "Lam",
+    "meaning_fr": "Appartenance, connexion, le lien entre les choses, la relation, l'attachement",
+    "meaning_en": "Belonging, connection, the bond between things, relation, attachment"
+  },
+  "م": {
+    "abjad": 40,
+    "name": "Meem",
+    "meaning_fr": "Amour, profondeur, le principe maternel, l'eau source de vie, la matrice",
+    "meaning_en": "Love, depth, the mother principle, water that sustains life, the womb"
+  },
+  "ن": {
+    "abjad": 50,
+    "name": "Nun",
+    "meaning_fr": "Les profondeurs de l'océan, ce qui est préservé et écrit, l'encre divine, la lumière",
+    "meaning_en": "The depths of the ocean, what is preserved and written, the divine ink, light"
+  },
+  "س": {
+    "abjad": 60,
+    "name": "Seen",
+    "meaning_fr": "Horizon, flux continu, le secret intérieur, la vague qui avance sans s'arrêter",
+    "meaning_en": "The horizon, continuous flow, the secret within, the wave that moves without stopping"
+  },
+  "ع": {
+    "abjad": 70,
+    "name": "Ain",
+    "meaning_fr": "L'œil, la source jaillissante, l'essence d'une chose, l'origine et la perception unifiées",
+    "meaning_en": "The eye, the spring of water, the essence of a thing, origin and perception unified"
+  },
+  "ف": {
+    "abjad": 80,
+    "name": "Fa",
+    "meaning_fr": "Ouverture, expression, la bouche qui parle, l'expansion, l'épanouissement",
+    "meaning_en": "Opening, spreading, the mouth that speaks, expression, blossoming"
+  },
+  "ص": {
+    "abjad": 90,
+    "name": "Sad",
+    "meaning_fr": "Vérité, sincérité, l'honnêteté qui ne peut être adoucie, l'authenticité pure",
+    "meaning_en": "Truthfulness, sincerity, the emphatic version of honesty, pure authenticity"
+  },
+  "ق": {
+    "abjad": 100,
+    "name": "Qaf",
+    "meaning_fr": "La lettre la plus profonde, le décret divin, la transcendance, le pouvoir originel",
+    "meaning_en": "The deepest letter, divine decree, transcendence, the original power"
+  },
+  "ر": {
+    "abjad": 200,
+    "name": "Ra",
+    "meaning_fr": "Flux continu, miséricorde, le mouvement imparable vers l'avant, la compassion qui coule",
+    "meaning_en": "Continuous flow, mercy, the unstoppable movement forward, flowing compassion"
+  },
+  "ش": {
+    "abjad": 300,
+    "name": "Sheen",
+    "meaning_fr": "Rayonnement, intensité solaire, la diffusion lumineuse, la lettre du soleil",
+    "meaning_en": "Spreading, radiating, solar intensity, the letter of the sun itself"
+  },
+  "ت": {
+    "abjad": 400,
+    "name": "Ta",
+    "meaning_fr": "Achèvement, retour, la complétion féminine, la lettre qui clos les mots, la finalité",
+    "meaning_en": "Completion, the return, feminine completion, the letter that closes words, finality"
+  },
+  "ث": {
+    "abjad": 500,
+    "name": "Tha",
+    "meaning_fr": "Poids, établissement, fruit, ce qui endure et porte ses fruits avec le temps",
+    "meaning_en": "Weight, establishment, fruit, that which endures and bears outcome over time"
+  },
+  "خ": {
+    "abjad": 600,
+    "name": "Kha",
+    "meaning_fr": "Le caché, l'intérieur, le bien préservé dans le secret, la réserve intérieure",
+    "meaning_en": "The hidden, the interior, the good that is kept within, inner reserve"
+  },
+  "ذ": {
+    "abjad": 700,
+    "name": "Dhal",
+    "meaning_fr": "La perception subtile, le rappel, l'indication, la conscience, le discernement",
+    "meaning_en": "Subtle perception, remembrance, the pointer, awareness, discernment"
+  },
+  "ض": {
+    "abjad": 800,
+    "name": "Dad",
+    "meaning_fr": "Lettre unique à la langue arabe, la force distinctrice, l'identité, le sceau",
+    "meaning_en": "The letter unique to Arabic, distinguishing strength, identity, the seal"
+  },
+  "ظ": {
+    "abjad": 900,
+    "name": "Dha",
+    "meaning_fr": "Apparence, ce qui est visible de l'extérieur, ce que la surface révèle, le manifeste",
+    "meaning_en": "Appearance, what is visible from the outside, what the surface reveals, the manifest"
+  },
+  "غ": {
+    "abjad": 1000,
+    "name": "Ghayn",
+    "meaning_fr": "L'invisible, la profondeur cachée, l'abondance non encore visible, le mystère fécond",
+    "meaning_en": "The unseen, the hidden depth, abundance that is not yet visible, fruitful mystery"
+  },
+  "ء": {
+    "abjad": 1,
+    "name": "Hamza",
+    "meaning_fr": "Le coup de glotte, le souffle avant le mot, la pause qui est elle-même un son, le commencement",
+    "meaning_en": "The glottal stop, the breath before the word, the pause that is itself a sound, the beginning"
+  }
+}

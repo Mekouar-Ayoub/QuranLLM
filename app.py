@@ -33,7 +33,8 @@ translations = {
         'tajwid': 'Tajwid (Numerical)',
         'translations': 'Translations',
         'recitation': 'Audio Recitation',
-        'audio_tajwid': 'Audio & Tajwid'
+        'audio_tajwid': 'Audio & Tajwid',
+        'abjad_discovery': 'Abjad Discovery'
     },
     'ar': {
         'title': 'منصة دراسة القرآن',
@@ -47,7 +48,8 @@ translations = {
         'tajwid': 'التجويد (التحليل العددي)',
         'translations': 'الترجمات',
         'recitation': 'التلاوة الصوتية',
-        'audio_tajwid': 'الصوت والتجويد'
+        'audio_tajwid': 'الصوت والتجويد',
+        'abjad_discovery': 'اكتشاف أبجد'
     },
     'fr': {
         'title': 'Plateforme d\'étude du Coran',
@@ -61,7 +63,8 @@ translations = {
         'tajwid': 'Tajwid (Numérique)',
         'translations': 'Traductions',
         'recitation': 'Récitation Audio',
-        'audio_tajwid': 'Audio & Tajwid'
+        'audio_tajwid': 'Audio & Tajwid',
+        'abjad_discovery': 'Découverte Abjad'
     }
 }
 
@@ -104,8 +107,8 @@ with col4:
     st.subheader("🔍 " + t['tartil'])
     st.write("Search and find all occurrences of words and phrases")
     
-    st.subheader("🔢 " + t['tajwid'])
-    st.write("Numerical analysis of Arabic letters (Abjad)")
+    st.subheader("🔬 " + t['abjad_discovery'])
+    st.write("Décodez un mot: Abjad + Qorum + RAG → LLM")
 
 st.markdown("---")
 st.info("👈 Use the sidebar to navigate between features")

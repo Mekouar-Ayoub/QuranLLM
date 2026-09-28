@@ -17,3 +17,7 @@ sentence-transformers
 audio-recorder-streamlit
 librosa
 torchaudio
+plotly
+pyvis
+wordcloud
+networkx
